@@ -75,7 +75,7 @@ func NewPrometheus(root, graphDriverName string, maxParallelDownloads uint) (*Pr
 // error if any. Note that the 'docker://' prefix is automatically added
 // to the imageName to make it compatible with the alltransports.ParseImageName
 // method.
-func (p *Prometheus) PullImage(imageName, dstName string) (*OciManifest, digest.Digest, error) {
+func (p *Prometheus) PullImage(ctx context.Context, imageName, dstName string) (*OciManifest, digest.Digest, error) {
 	progressCh := make(chan types.ProgressProperties)
 	manifestCh := make(chan OciManifest)
 	errorCh := make(chan error)
@@ -84,7 +84,7 @@ func (p *Prometheus) PullImage(imageName, dstName string) (*OciManifest, digest.
 	defer close(manifestCh)
 	defer close(errorCh)
 
-	manifest, manifestDigest, err := p.PullManifestOnly(imageName)
+	manifest, manifestDigest, err := p.PullManifestOnly(ctx, imageName)
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to pull manifest %w", err)
 	}
@@ -93,7 +93,7 @@ func (p *Prometheus) PullImage(imageName, dstName string) (*OciManifest, digest.
 	layersAll := len(manifest.LayerInfos()) + 1
 	layersDone := 0
 
-	err = p.pullImage(imageName, dstName, progressCh, manifestCh, errorCh)
+	err = p.PullImageAsync(ctx, imageName, dstName, progressCh, manifestCh, errorCh)
 	if err != nil {
 		return nil, "", err
 	}
@@ -128,12 +128,7 @@ func (p *Prometheus) PullImage(imageName, dstName string) (*OciManifest, digest.
 //
 // NOTE: The user is responsible for closing both channels once the operation
 // completes.
-func (p *Prometheus) PullImageAsync(imageName, dstName string, progressCh chan types.ProgressProperties, manifestCh chan OciManifest, errorCh chan error) error {
-	err := p.pullImage(imageName, dstName, progressCh, manifestCh, errorCh)
-	return err
-}
-
-func (p *Prometheus) pullImage(imageName, dstName string, progressCh chan types.ProgressProperties, manifestCh chan OciManifest, errorCh chan error) error {
+func (p *Prometheus) PullImageAsync(ctx context.Context, imageName, dstName string, progressCh chan types.ProgressProperties, manifestCh chan OciManifest, errorCh chan error) error {
 	srcRef, err := alltransports.ParseImageName(fmt.Sprintf("docker://%s", imageName))
 	if err != nil {
 		return err
@@ -162,7 +157,7 @@ func (p *Prometheus) pullImage(imageName, dstName string, progressCh chan types.
 
 	go func() {
 		pulledManifestBytes, err := copy.Image(
-			context.Background(),
+			ctx,
 			policyCtx,
 			destRef,
 			srcRef,
@@ -268,9 +263,8 @@ func (p *Prometheus) BuildContainerFile(dockerfilePath string, imageName string)
 	return image, nil
 }
 
-func (p *Prometheus) PullManifestOnly(imageName string) (manifest.Manifest, digest.Digest, error) {
+func (p *Prometheus) PullManifestOnly(ctx context.Context, imageName string) (manifest.Manifest, digest.Digest, error) {
 	systemCtx := &types.SystemContext{}
-	ctx := context.Background()
 
 	srcRef, err := alltransports.ParseImageName(fmt.Sprintf("docker://%s", imageName))
 	if err != nil {

@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"testing"
@@ -32,7 +33,7 @@ func TestMain(m *testing.M) {
 }
 
 func TestPullImage(t *testing.T) {
-	image, digest, err := pmt.PullImage("docker.io/library/alpine:latest", "my-alpine")
+	image, digest, err := pmt.PullImage(context.Background(), "docker.io/library/alpine:latest", "my-alpine")
 	if err != nil {
 		t.Fatalf("error pulling image: %v", err)
 	}
@@ -84,7 +85,7 @@ func TestPullImageAsync(t *testing.T) {
 	defer close(progressCh)
 	defer close(manifestCh)
 
-	err := pmt.PullImageAsync("docker.io/library/alpine:latest", "my-alpine", progressCh, manifestCh, errorCh)
+	err := pmt.PullImageAsync(context.Background(), "docker.io/library/alpine:latest", "my-alpine", progressCh, manifestCh, errorCh)
 	if err != nil {
 		t.Fatalf("error pulling image: %v", err)
 	}
