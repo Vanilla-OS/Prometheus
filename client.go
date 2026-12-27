@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/opencontainers/runtime-spec/specs-go"
 	"go.podman.io/buildah/define"
 	"go.podman.io/buildah/imagebuildah"
 	"go.podman.io/image/v5/copy"
@@ -253,6 +254,10 @@ func (p *Prometheus) BuildContainerFile(dockerfilePath string, imageName string)
 		p.Store,
 		define.BuildOptions{
 			Output: imageName,
+			NamespaceOptions: []define.NamespaceOption{
+				{Name: string(specs.NetworkNamespace), Host: true},
+			},
+			ConfigureNetwork: define.NetworkEnabled,
 		},
 		dockerfilePath,
 	)
